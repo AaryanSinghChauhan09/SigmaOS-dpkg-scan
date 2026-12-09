@@ -606,7 +606,7 @@ mod tests {
         tar[124..136].copy_from_slice(sz.as_bytes());
         tar[156] = b'0';
         tar.extend_from_slice(control);
-        tar.resize(512 + ((control.len() + 511) / 512) * 512, 0);
+        tar.resize(512 + control.len().div_ceil(512) * 512, 0);
         // wrap tar in ar as control.tar
         let mut ar = b"!<arch>\n".to_vec();
         let mut hdr = [b' '; 60];
