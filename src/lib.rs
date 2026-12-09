@@ -299,6 +299,13 @@ pub fn sha256_hex(data: &[u8]) -> String {
     hex_lower(&h.finalize())
 }
 
+pub fn sha1_hex(data: &[u8]) -> String {
+    use sha1::{Digest, Sha1};
+    let mut h = Sha1::new();
+    h.update(data);
+    hex_lower(&h.finalize())
+}
+
 fn hex_lower(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -334,47 +341,112 @@ pub struct PackageEntry {
     pub filename: String,
     pub size: u64,
     pub md5sum: String,
+    pub sha1: String,
     pub sha256: String,
 }
 
+/// Canonical field order for `Packages` index stanzas, matching real
+/// `dpkg-scanpackages` output (verified against dpkg 1.22.6): the index
+/// fields (Filename..SHA256) sit between the dependency group and
+/// Section; fields outside this table are emitted after Description in
+/// alphabetical order.
+const FIELD_ORDER: &[(&str, &str)] = &[
+    ("package", "Package"),
+    ("source", "Source"),
+    ("version", "Version"),
+    ("architecture", "Architecture"),
+    ("essential", "Essential"),
+    ("bugs", "Bugs"),
+    ("maintainer", "Maintainer"),
+    ("installed-size", "Installed-Size"),
+    ("pre-depends", "Pre-Depends"),
+    ("depends", "Depends"),
+    ("recommends", "Recommends"),
+    ("suggests", "Suggests"),
+    ("enhances", "Enhances"),
+    ("conflicts", "Conflicts"),
+    ("breaks", "Breaks"),
+    ("replaces", "Replaces"),
+    ("provides", "Provides"),
+    ("built-using", "Built-Using"),
+    ("filename", "Filename"),
+    ("size", "Size"),
+    ("md5sum", "MD5sum"),
+    ("sha1", "SHA1"),
+    ("sha256", "SHA256"),
+    ("section", "Section"),
+    ("priority", "Priority"),
+    ("multi-arch", "Multi-Arch"),
+    ("homepage", "Homepage"),
+    ("description", "Description"),
+];
+
+fn field_rank(name: &str) -> Option<usize> {
+    let n = name.to_ascii_lowercase();
+    FIELD_ORDER.iter().position(|(k, _)| *k == n)
+}
+
+/// Canonical display name for fields outside FIELD_ORDER: lowercase,
+/// then capitalize the first char of each `-`-separated word
+/// (`AA-Test` -> `Aa-Test`, matching real dpkg-scanpackages).
+fn canon_unknown_name(name: &str) -> String {
+    name.split('-')
+        .map(|part| {
+            let lower = part.to_lowercase();
+            let mut c = lower.chars();
+            match c.next() {
+                Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
 impl PackageEntry {
-    /// Render as a deb822 paragraph with index fields appended.
+    /// Render as a deb822 paragraph with index fields added and all
+    /// fields emitted in real dpkg-scanpackages canonical order.
     pub fn render(&self) -> String {
+        // Collect control fields plus index fields not already present.
+        let mut items: Vec<(String, String)> = self.fields.clone();
+        for (k, v) in [
+            ("Filename", self.filename.clone()),
+            ("Size", self.size.to_string()),
+            ("MD5sum", self.md5sum.clone()),
+            ("SHA1", self.sha1.clone()),
+            ("SHA256", self.sha256.clone()),
+        ] {
+            if !items.iter().any(|(ek, _)| ek.eq_ignore_ascii_case(k)) {
+                items.push((k.to_string(), v));
+            }
+        }
+        // Partition: canonical-ordered known fields vs unknown (sorted
+        // alphabetically, appended after Description).
+        let mut known: Vec<(usize, String, String)> = Vec::new();
+        let mut unknown: Vec<(String, String, String)> = Vec::new();
+        for (k, v) in items {
+            match field_rank(&k) {
+                Some(r) => {
+                    let canon = FIELD_ORDER[r].1.to_string();
+                    known.push((r, canon, v));
+                }
+                None => unknown.push((k.to_ascii_lowercase(), k, v)),
+            }
+        }
+        known.sort_by_key(|(r, _, _)| *r);
+        unknown.sort_by(|a, b| a.0.cmp(&b.0));
         let mut s = String::new();
-        let mut seen_filename = false;
-        let mut seen_size = false;
-        let mut seen_md5 = false;
-        let mut seen_sha = false;
-        for (k, v) in &self.fields {
-            let kl = k.to_ascii_lowercase();
-            if kl == "filename" {
-                seen_filename = true;
-            }
-            if kl == "size" {
-                seen_size = true;
-            }
-            if kl == "md5sum" {
-                seen_md5 = true;
-            }
-            if kl == "sha256" {
-                seen_sha = true;
-            }
-            s.push_str(k);
+        for (_, k, v) in known {
+            s.push_str(&k);
             s.push_str(": ");
-            s.push_str(v);
+            s.push_str(&v);
             s.push('\n');
         }
-        if !seen_filename {
-            s.push_str(&format!("Filename: {}\n", self.filename));
-        }
-        if !seen_size {
-            s.push_str(&format!("Size: {}\n", self.size));
-        }
-        if !seen_md5 {
-            s.push_str(&format!("MD5sum: {}\n", self.md5sum));
-        }
-        if !seen_sha {
-            s.push_str(&format!("SHA256: {}\n", self.sha256));
+        for (_, k, v) in unknown {
+            s.push_str(&canon_unknown_name(&k));
+            s.push_str(": ");
+            s.push_str(&v);
+            s.push('\n');
         }
         s.push('\n');
         s
@@ -415,6 +487,7 @@ pub fn scan_binaries(dir: &Path, path_prefix: &str) -> Result<Vec<PackageEntry>,
             filename: format!("{}/{}", path_prefix.trim_end_matches('/'), rel_s),
             size: bytes.len() as u64,
             md5sum: md5_hex(&bytes),
+            sha1: sha1_hex(&bytes),
             sha256: sha256_hex(&bytes),
             fields,
         });
@@ -422,9 +495,10 @@ pub fn scan_binaries(dir: &Path, path_prefix: &str) -> Result<Vec<PackageEntry>,
     Ok(out)
 }
 
-/// Render entries as a complete `Packages` index file.
+/// Render entries as a complete `Packages` index file. Real
+/// dpkg-scanpackages emits no header comment — stanzas only.
 pub fn render_index(entries: &[PackageEntry]) -> String {
-    let mut s = String::from("# Generated by SigmaOS-dpkg-scan\n");
+    let mut s = String::new();
     for e in entries {
         s.push_str(&e.render());
     }
@@ -467,27 +541,148 @@ pub fn verify_dsc_files(dsc_path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Scan `.dsc` files → `Sources` index entries. Stanzas whose `Files:`
-/// checksums don't verify against sibling files are skipped (matching
-/// real dpkg-scanpackages behavior); use [`scan_sources_lenient`] to
-/// include them anyway.
+/// One checksum-bearing field extracted from a `.dsc` for re-emission.
+struct ChecksumField {
+    /// Original display name.
+    display: String,
+    /// Continuation lines (each "hash size name").
+    entries: Vec<String>,
+}
+
+/// Render one `.dsc` into a `Sources` index stanza, matching real
+/// `dpkg-scansources` (dpkg-dev 1.22.x):
+/// - `Source:` is renamed to `Package:`; `Format:` kept.
+/// - `Binary:` must be present and non-empty.
+/// - `Directory:` appended when absent.
+/// - `Checksums-Sha1`, `Checksums-Sha256` and `Files:` are always
+///   emitted; the `.dsc` itself is prepended to each. Entries already
+///   in the `.dsc` are preserved verbatim — real dpkg-scansources does
+///   NOT verify checksums against sibling files.
+/// - Other `Checksums-*` fields are preserved after `Files:`.
+fn render_sources_stanza(dsc_path: &Path, directory: &str) -> Result<String, String> {
+    let bytes = fs::read(dsc_path).map_err(|e| e.to_string())?;
+    let text = String::from_utf8_lossy(&bytes).to_string();
+    let fields = parse_deb822(&text);
+    if fields.is_empty() {
+        return Err("empty .dsc".into());
+    }
+    // Binary: is mandatory in a .dsc.
+    let binary = fields
+        .iter()
+        .find(|(k, v)| k.eq_ignore_ascii_case("binary") && !v.trim().is_empty());
+    if binary.is_none() {
+        return Err(format!(
+            "no binary packages specified in {}",
+            dsc_path.display()
+        ));
+    }
+
+    let dsc_name = dsc_path
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_string();
+    let dsc_size = bytes.len().to_string();
+    let dsc_md5 = md5_hex(&bytes);
+    let dsc_sha1 = sha1_hex(&bytes);
+    let dsc_sha256 = sha256_hex(&bytes);
+
+    // Partition fields: plain fields keep order; checksum-ish fields
+    // (Files + Checksums-*) are pulled out for canonical re-emission.
+    let mut plain: Vec<(String, String)> = Vec::new();
+    let mut sha1_entries: Vec<String> = Vec::new();
+    let mut sha256_entries: Vec<String> = Vec::new();
+    let mut files_entries: Vec<String> = Vec::new();
+    let mut other_checksums: Vec<ChecksumField> = Vec::new();
+    let mut has_directory = false;
+
+    for (k, v) in &fields {
+        let kl = k.to_ascii_lowercase();
+        if kl == "source" {
+            // Real Sources index uses Package: — rename in place.
+            plain.push(("Package".to_string(), v.clone()));
+        } else if kl == "files" || kl == "checksums-sha1" || kl == "checksums-sha256" {
+            let entries: Vec<String> = v
+                .lines()
+                .map(|l| l.trim().to_string())
+                .filter(|l| !l.is_empty())
+                .collect();
+            match kl.as_str() {
+                "files" => files_entries = entries,
+                "checksums-sha1" => sha1_entries = entries,
+                _ => sha256_entries = entries,
+            }
+        } else if let Some(rest) = kl.strip_prefix("checksums-") {
+            let _ = rest;
+            let entries: Vec<String> = v
+                .lines()
+                .map(|l| l.trim().to_string())
+                .filter(|l| !l.is_empty())
+                .collect();
+            other_checksums.push(ChecksumField {
+                display: k.clone(),
+                entries,
+            });
+        } else {
+            if kl == "directory" {
+                has_directory = true;
+            }
+            plain.push((k.clone(), v.clone()));
+        }
+    }
+
+    // Directory goes after the last plain field when absent.
+    if !has_directory {
+        plain.push(("Directory".to_string(), directory.to_string()));
+    }
+
+    let mut out = String::new();
+    for (k, v) in &plain {
+        out.push_str(k);
+        out.push_str(": ");
+        out.push_str(v);
+        out.push('\n');
+    }
+    // Canonical checksum block: Sha1, Sha256, Files — .dsc first.
+    out.push_str("Checksums-Sha1:\n");
+    out.push_str(&format!(" {dsc_sha1} {dsc_size} {dsc_name}\n"));
+    for e in &sha1_entries {
+        out.push(' ');
+        out.push_str(e);
+        out.push('\n');
+    }
+    out.push_str("Checksums-Sha256:\n");
+    out.push_str(&format!(" {dsc_sha256} {dsc_size} {dsc_name}\n"));
+    for e in &sha256_entries {
+        out.push(' ');
+        out.push_str(e);
+        out.push('\n');
+    }
+    out.push_str("Files:\n");
+    out.push_str(&format!(" {dsc_md5} {dsc_size} {dsc_name}\n"));
+    for e in &files_entries {
+        out.push(' ');
+        out.push_str(e);
+        out.push('\n');
+    }
+    for cf in &other_checksums {
+        out.push_str(&cf.display);
+        out.push_str(":\n");
+        for e in &cf.entries {
+            out.push(' ');
+            out.push_str(e);
+            out.push('\n');
+        }
+    }
+    out.push('\n');
+    Ok(out)
+}
+
+/// Scan `.dsc` files → `Sources` index entries, matching real
+/// `dpkg-scansources`: `Source:`→`Package:`, mandatory `Binary:`,
+/// injected `Directory:` and `.dsc` checksum entries. A `.dsc` without
+/// a `Binary:` field aborts the scan with an error (real behavior).
 pub fn scan_sources(dir: &Path, directory: &str) -> Result<Vec<(String, String)>, ScanError> {
-    scan_sources_impl(dir, directory, false)
-}
-
-/// Like [`scan_sources`] but does not verify checksums.
-pub fn scan_sources_lenient(
-    dir: &Path,
-    directory: &str,
-) -> Result<Vec<(String, String)>, ScanError> {
-    scan_sources_impl(dir, directory, true)
-}
-
-fn scan_sources_impl(
-    dir: &Path,
-    directory: &str,
-    lenient: bool,
-) -> Result<Vec<(String, String)>, ScanError> {
     let mut dscs: Vec<PathBuf> = fs::read_dir(dir)?
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.extension().map(|x| x == "dsc").unwrap_or(false))
@@ -495,31 +690,8 @@ fn scan_sources_impl(
     dscs.sort();
     let mut out = Vec::new();
     for dsc in dscs {
-        if !lenient {
-            if let Err(why) = verify_dsc_files(&dsc) {
-                eprintln!("dpkg-scan: {}: {} — skipping stanza", dsc.display(), why);
-                continue;
-            }
-        }
-        let text = fs::read_to_string(&dsc)?;
-        let mut rendered = String::new();
-        // Ensure Directory field present exactly once.
-        let fields = parse_deb822(&text);
-        let mut has_dir = fields
-            .iter()
-            .any(|(k, _)| k.eq_ignore_ascii_case("directory"));
-        for (k, v) in &fields {
-            rendered.push_str(k);
-            rendered.push_str(": ");
-            rendered.push_str(v);
-            rendered.push('\n');
-        }
-        if !has_dir {
-            rendered.push_str(&format!("Directory: {directory}\n"));
-            has_dir = true;
-        }
-        let _ = has_dir;
-        rendered.push('\n');
+        let rendered = render_sources_stanza(&dsc, directory)
+            .map_err(|e| ScanError::TarError(format!("{}: {e}", dsc.display())))?;
         out.push((
             dsc.file_name().unwrap().to_string_lossy().to_string(),
             rendered,
