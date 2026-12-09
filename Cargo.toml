@@ -1,0 +1,21 @@
+[package]
+name = "sigmaos-dpkg-scan"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "dpkg-scanpackages/dpkg-scanbinaries: build Packages/Sources indices from .deb/.dsc files"
+
+[lib]
+name = "sigmaos_dpkg_scan"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sigmaos-dpkg-scan"
+path = "src/main.rs"
+
+[dependencies]
+flate2 = "1"
+md-5 = "0.10"
+sha2 = "0.10"
+zstd = "0.13"
+xz2 = "0.1"

@@ -1,0 +1,16 @@
+[component]
+name = "SigmaOS-dpkg-scan"
+tier = 2
+stability = "beta"
+language = "rust"
+description = "dpkg-scanpackages/dpkg-scanbinaries: Packages/Sources index generation"
+upstream = []
+
+[contract]
+provides = ["dpkg-scanbinaries", "dpkg-scanpackages", "sigmaos-dpkg-scan"]
+depends_on = []
+
+[maturity]
+status = "Implemented"
+test_evidence = "cargo test"
+next_milestone = "xz/zstd control.tar members, Sources .dsc checksum verification"
