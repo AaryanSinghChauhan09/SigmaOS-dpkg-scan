@@ -8,16 +8,16 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-dpkg-scan
 - **Description:** dpkg-scanpackages/dpkg-scanbinaries: Packages/Sources index generation
-- **Implementation:** Rust crate — 2 source file(s), ~704 LOC
+- **Implementation:** Rust crate — 2 source file(s), ~876 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 0
-- **Last commit:** docs: refresh AI-AGENT-STATUS.md (generated status, connections, agent rules) (2026-12-09)
-- **Working tree:** clean
+- **Last commit:** Match real dpkg-scanpackages/scansources output byte-for-byte (2026-12-09)
+- **Working tree:** 1 uncommitted change(s)
 
 ## Connection status
 
 - **Origin:** https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-scan.git
-- **Unpushed commits:** 1
+- **Unpushed commits:** 0
 - **Registry:** declared in COMPONENTS.toml
 - **Interconnect:** `tools-sigmaos.sh` present
 - **Provides:** dpkg-scanbinaries, dpkg-scanpackages, sigmaos-dpkg-scan
@@ -33,6 +33,9 @@ Inspired by: dpkg-dev (Debian)
   conventions where applicable — maintainer-script ordering
   (preinst/postinst/prerm/postrm), conffile handling,
   menu/doc registration, and clean upgrade/downgrade paths.
+- dpkg family: mirror `/var/lib/dpkg/{status,info,alternatives,diversions,triggers}`
+  layout, deb822 stanza parsing, conffile md5 semantics, and
+  maintainer-script argument conventions (\$1 = phase).
 Fleet-wide rules (apply to every change in this repo):
 
 - SigmaOS-native code and docs only — no upstream project references;
