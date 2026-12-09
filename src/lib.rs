@@ -227,27 +227,27 @@ pub type Deb822 = Vec<(String, String)>;
 /// [`parse_deb822_paragraphs`].
 pub fn parse_deb822(text: &str) -> Deb822 {
     let mut out = Deb822::new();
-    let mut last_key: Option<String> = None;
+    // index of the field a continuation line extends — must be the most
+    // recently added entry, not a key lookup (duplicate keys exist)
+    let mut last_idx: Option<usize> = None;
     for line in text.lines() {
         if line.trim().is_empty() {
-            last_key = None;
+            last_idx = None;
             continue;
         }
         if line.starts_with(' ') || line.starts_with('\t') {
-            if let Some(k) = &last_key {
-                if let Some(entry) = out.iter_mut().find(|(ek, _)| ek == k) {
-                    // deb822 continuation: newline + single space + text.
-                    entry.1.push_str("\n ");
-                    entry.1.push_str(line.trim());
-                }
+            if let Some(i) = last_idx {
+                // deb822 continuation: newline + single space + text.
+                out[i].1.push_str("\n ");
+                out[i].1.push_str(line.trim());
             }
             continue;
         }
         if let Some((k, v)) = line.split_once(':') {
             let key = k.trim().to_string();
             let val = v.trim().to_string();
-            out.push((key.clone(), val));
-            last_key = Some(key);
+            out.push((key, val));
+            last_idx = Some(out.len() - 1);
         }
     }
     out
@@ -381,22 +381,38 @@ impl PackageEntry {
     }
 }
 
-/// Scan a directory of `.deb` files → `Packages` index entries.
+/// Recursively collect `.deb` files under `dir`, returning paths sorted
+/// for deterministic index output.
+fn collect_debs(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), ScanError> {
+    for e in fs::read_dir(dir)? {
+        let p = e?.path();
+        if p.is_dir() {
+            collect_debs(&p, out)?;
+        } else if p.extension().map(|x| x == "deb").unwrap_or(false) {
+            out.push(p);
+        }
+    }
+    Ok(())
+}
+
+/// Scan a directory tree of `.deb` files → `Packages` index entries.
 /// `path_prefix` is the repository-relative prefix written into
-/// `Filename:` (e.g. `./dists/stable/main/binary-amd64` or an override).
+/// `Filename:` (e.g. `./dists/stable/main/binary-amd64` or an override);
+/// subdirectory structure below `dir` is preserved in the filename so
+/// pool-style layouts (`pool/a/apt/apt_*.deb`) index correctly.
 pub fn scan_binaries(dir: &Path, path_prefix: &str) -> Result<Vec<PackageEntry>, ScanError> {
-    let mut debs: Vec<PathBuf> = fs::read_dir(dir)?
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.extension().map(|x| x == "deb").unwrap_or(false))
-        .collect();
+    let mut debs = Vec::new();
+    collect_debs(dir, &mut debs)?;
     debs.sort();
     let mut out = Vec::new();
     for deb in debs {
-        let fname = deb.file_name().unwrap().to_string_lossy().to_string();
+        // repo-relative path: prefix + path of deb relative to scan root
+        let rel = deb.strip_prefix(dir).unwrap_or(&deb);
+        let rel_s = rel.to_string_lossy().replace('\\', "/");
         let bytes = fs::read(&deb)?;
         let fields = deb_control(&deb)?;
         out.push(PackageEntry {
-            filename: format!("{}/{}", path_prefix.trim_end_matches('/'), fname),
+            filename: format!("{}/{}", path_prefix.trim_end_matches('/'), rel_s),
             size: bytes.len() as u64,
             md5sum: md5_hex(&bytes),
             sha256: sha256_hex(&bytes),
@@ -558,6 +574,62 @@ mod tests {
         assert_eq!(h, "900150983cd24fb0d6963f7d28e17f72");
         let s = sha256_hex(b"abc");
         assert_eq!(s.len(), 64);
+    }
+
+    #[test]
+    fn arrange_deb822_dup_key_act_continuation_assert_last_field() {
+        // Arrange — duplicate key: continuation must extend the LAST
+        // occurrence, not the first
+        let text = "Depends: liba\nDepends: libb\n continued\n";
+        // Act
+        let fields = parse_deb822(text);
+        // Assert — continuation extends the second Depends, not the first
+        assert_eq!(fields.len(), 2);
+        assert_eq!(fields[0].1, "liba");
+        assert_eq!(fields[1].1, "libb\n continued");
+    }
+
+    #[test]
+    fn arrange_nested_debs_act_scan_assert_relative_filename() {
+        // Arrange — pool-style layout: scanroot/a/pkg/pkg.deb
+        let dir = std::env::temp_dir().join(format!("dscan-nest-{}", std::process::id()));
+        let sub = dir.join("a/pkg");
+        fs::create_dir_all(&sub).unwrap();
+        // minimal valid .deb: ar archive with control.tar (uncompressed tar)
+        let control = b"Package: pkg\nVersion: 1.0\n";
+        let mut tar = vec![0u8; 512];
+        tar[0..7].copy_from_slice(b"control");
+        tar[100..108].copy_from_slice(b"0000644\0");
+        tar[108..116].copy_from_slice(b"0000000\0");
+        tar[116..124].copy_from_slice(b"0000000\0");
+        let sz = format!("{:011o}\0", control.len());
+        tar[124..136].copy_from_slice(sz.as_bytes());
+        tar[156] = b'0';
+        tar.extend_from_slice(control);
+        tar.resize(512 + ((control.len() + 511) / 512) * 512, 0);
+        // wrap tar in ar as control.tar
+        let mut ar = b"!<arch>\n".to_vec();
+        let mut hdr = [b' '; 60];
+        hdr[0..16].copy_from_slice(b"control.tar/    ");
+        hdr[16..28].copy_from_slice(b"0           ");
+        hdr[28..34].copy_from_slice(b"0     ");
+        hdr[34..40].copy_from_slice(b"0     ");
+        hdr[40..48].copy_from_slice(b"100644  ");
+        let szs = format!("{:<10}", tar.len());
+        hdr[48..58].copy_from_slice(szs.as_bytes());
+        hdr[58..60].copy_from_slice(b"`\n");
+        ar.extend_from_slice(&hdr);
+        ar.extend_from_slice(&tar);
+        if tar.len() & 1 == 1 {
+            ar.push(b'\n');
+        }
+        fs::write(sub.join("pkg.deb"), &ar).unwrap();
+        // Act
+        let entries = scan_binaries(&dir, "pool").unwrap();
+        // Assert — Filename preserves subdirectory relative path
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].filename, "pool/a/pkg/pkg.deb");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
