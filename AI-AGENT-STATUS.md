@@ -8,11 +8,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-dpkg-scan
 - **Description:** dpkg-scanpackages/dpkg-scanbinaries: Packages/Sources index generation
-- **Implementation:** Rust crate — 2 source file(s), ~632 LOC
+- **Implementation:** Rust crate — 2 source file(s), ~704 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 0
-- **Last commit:** docs: add AI-AGENT-STATUS.md + tools-sigmaos.sh interconnect (12 minutes ago)
-- **Working tree:** 1 uncommitted change(s)
+- **Last commit:** clippy: use div_ceil in test tar sizing (2 hours ago)
+- **Working tree:** clean
 
 ## Connection status
 
