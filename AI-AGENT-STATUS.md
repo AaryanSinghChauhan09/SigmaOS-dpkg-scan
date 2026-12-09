@@ -11,7 +11,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Implementation:** Rust crate — 2 source file(s), ~632 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 0
-- **Last commit:** SigmaOS-dpkg-scan: dpkg-scanpackages/scanbinaries index generator (49 minutes ago)
+- **Last commit:** docs: add AI-AGENT-STATUS.md + tools-sigmaos.sh interconnect (12 minutes ago)
 - **Working tree:** 1 uncommitted change(s)
 
 ## Connection status
