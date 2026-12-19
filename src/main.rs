@@ -1,5 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #![forbid(unsafe_code)]
-//! sigmaos-dpkg-scan — dpkg-scanpackages/dpkg-scanbinaries compatible CLI.
+//! sigmaos-dpkg-scan — archive index scanner CLI.
 
 use sigmaos_dpkg_scan as scan;
 use std::path::PathBuf;
@@ -17,6 +18,13 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
         usage();
+    }
+    if args[0] == "--help" || args[0] == "-h" {
+        println!("usage:");
+        println!("  sigmaos-dpkg-scan scanbinaries <dir> [path-prefix]");
+        println!("  sigmaos-dpkg-scan scanpackages <dir> <directory>");
+        println!("  sigmaos-dpkg-scan control <file.deb>");
+        return ExitCode::SUCCESS;
     }
     let r: Result<(), String> = (|| match args[0].as_str() {
         "scanbinaries" => {
