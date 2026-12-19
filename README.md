@@ -19,6 +19,16 @@ verifying each `.dsc`'s `Files:` md5/size checksums against sibling
 files — stanzas that fail verification are skipped with a warning,
 matching real `dpkg-scanpackages` behavior.
 
+## Packaging
+
+`scripts/build-deb.sh` builds the binary with cargo and packs it as
+`sigmaos-dpkg-scan_<ver>_<arch>.deb` via `dpkg-deb` for the SigmaOS Debian overlay
+(`SigmaOS-pkgs-deb`, suite `trixie-sigmaos`). The binary
+installs as `/usr/bin/sigmaos-dpkg-scan` — never the upstream archive name — so
+it cannot collide with the corresponding Debian package.
+`tests/build-deb.sh` verifies the package. Flags: `--debug`,
+`--output=DIR`, `--version=VER` (default `0.1.0-1` from `Cargo.toml`).
+
 ## See Also
 
 - `SigmaOS-dpkg` — .deb archive database and control parsing
