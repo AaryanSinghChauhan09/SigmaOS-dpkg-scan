@@ -1,6 +1,6 @@
 ---
 name: sigmaos-dpkg-scan-maintenance
-description: Maintain SigmaOS-dpkg-scan (system): dpkg-scanpackages/dpkg-scanbinaries: Packages/Sources index generation
+description: "Maintain SigmaOS-dpkg-scan (system): dpkg-scanpackages/dpkg-scanbinaries: Packages/Sources index generation"
 ---
 
 # SigmaOS-dpkg-scan Maintenance & Parity Skill
