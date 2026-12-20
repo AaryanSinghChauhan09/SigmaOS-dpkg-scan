@@ -1,4 +1,4 @@
-# AGENTS.md — SigmaOS component
+# AGENTS.md — SigmaOS-dpkg-scan
 
 SigmaOS component. Automated agents must:
 - Maintain `#![forbid(unsafe_code)]`.
