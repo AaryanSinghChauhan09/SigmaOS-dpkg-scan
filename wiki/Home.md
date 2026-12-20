@@ -1,6 +1,18 @@
-# SigmaOS-dpkg-scan
-SigmaOS component. GPL-3.0-or-later. Rolling release.
-No unsafe code. AAA tests. No secrets in code.
+# SigmaOS-dpkg-scan Wiki
+
+Welcome to the SigmaOS-dpkg-scan documentation.
+
+dpkg-scanpackages/dpkg-scanbinaries: Packages/Sources index generation.
+
+## Pages
+
+- [dpkg-scan_Wiki](dpkg-scan_Wiki.md)
+
+## Quick links
+
+- [README](../README.md) — quick-start and usage
+- [COMPONENT.toml](../COMPONENT.toml) — SigmaOS component metadata
+- [STATUS.md](../STATUS.md) — component status and agent notes
 
 ## Debian-track readiness
 
