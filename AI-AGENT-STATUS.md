@@ -8,10 +8,10 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-dpkg-scan
 - **Description:** dpkg-scanpackages/dpkg-scanbinaries: Packages/Sources index generation
-- **Implementation:** Rust crate — 2 source file(s), ~884 LOC
+- **Implementation:** Rust — 3 source file(s), ~936 LOC + 3 shell script(s), ~208 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 1
-- **Last commit:** docs(contributing): replace stub with fleet-standard guide (2026-12-21)
+- **Last commit:** docs(skill): fill maintenance status fields with verified parity state (2026-12-21)
 - **Working tree:** clean
 
 ## Connection status
