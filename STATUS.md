@@ -15,7 +15,7 @@
 
 ## Contract
 
-- Provides:  dpkg-scanbinaries  dpkg-scanpackages  sigmaos-dpkg-scan
+- Provides:  `dpkg-scanbinaries`, `dpkg-scanpackages`, `sigmaos-dpkg-scan`
 - Depends on:  
 - Interconnect hook: `tools-sigmaos.sh`
 
