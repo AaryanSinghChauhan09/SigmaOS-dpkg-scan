@@ -6,7 +6,7 @@ dpkg-scanpackages/dpkg-scanbinaries: Packages/Sources index generation
 
 SigmaOS-dpkg-scan is a SigmaOS component. **Language:** rust · **Tier:** 2 · **Stability:** beta
 
-**Provides:** `dpkg-scanbinaries` `dpkg-scanpackages` `sigmaos-dpkg-scan`
+**Provides:** `dpkg-scanbinaries`, `dpkg-scanpackages`, `sigmaos-dpkg-scan`
 
 **Depends on:** (none)
 
