@@ -13,19 +13,19 @@ Use this skill whenever modifying `SigmaOS-dpkg-scan` code, tests, manifests, or
 |-------|-------|
 | **Name** | `SigmaOS-dpkg-scan` |
 | **Kebab** | `dpkg-scan` |
-| **Description** | dpkg-scanpackages/dpkg-scanbinaries: Packages/Sources index generation |
+| **Description** | .deb control extraction and deb822 parsing; delegates Packages/Sources index generation |
 | **Version** | 0.1.0 |
 | **Kind** | component |
 | **Category** | Package Management |
 | **Language** | rust |
 | **License** | GPL-3.0-or-later |
 | **Tier** | Tier 2 |
-| **Provides** | "dpkg-scanbinaries", "dpkg-scanpackages", "sigmaos-dpkg-scan" |
+| **Provides** | "sigmaos-dpkg-scan" |
 | **Depends on** | None declared |
 
 ## 2. Current Status
 
-- **Working State:** Implemented — dpkg-scan CLI/library present; faithful-port audit pending
+- **Working State:** Implemented — `control` subcommand + deb822/ar/tar library native; `scanbinaries`/`scanpackages` delegate to the differential-verified `dpkg-scanpackages`/`dpkg-scansources` binaries (SigmaOS-dpkg-scanpackages / SigmaOS-dpkg-scansources)
 - **Maturity:** Functional; pre-parity-audit
 - **Test Evidence:** 8 cargo tests; differential parity vs installed reference not yet run (tracked in wiki REMAINING_WORK.md P1 queue)
 - **Next Milestone:** Differential-verify against the installed reference tool, then port gaps (see wiki REMAINING_WORK.md)

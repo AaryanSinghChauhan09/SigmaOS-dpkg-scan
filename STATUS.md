@@ -3,19 +3,26 @@
 ## Component
 
 - **Name:** SigmaOS-dpkg-scan
-- **Description:** dpkg-scanpackages/dpkg-scanbinaries: Packages/Sources index generation
+- **Description:** .deb control extraction and deb822 parsing; delegates Packages/Sources index generation
 - **Manifest:** `COMPONENT.toml`
 - **Agent rules:** `AGENTS.md`
 
 ## Working status
 
 - Implementation: Rust crate (`src/lib.rs` + `src/main.rs`), real working code — no stubs.
-- Verification gates: `cargo build`, `cargo test`, `cargo clippy -- -D warnings`, `cargo fmt --check`.
-- Tests: AAA-pattern integration tests under `tests/`; where the component mirrors a standard Unix tool, output is verified byte-identical against the reference implementation.
+- Scope: `.deb` `control` extraction + deb822 parsing (library, used by
+  `SigmaOS-dpkg-name` and `SigmaOS-dpkg-vendor`). `scanbinaries`/
+  `scanpackages` subcommands delegate to the `dpkg-scanpackages`/
+  `dpkg-scansources` binaries on `PATH`.
+- Rationale: `SigmaOS-dpkg-scanpackages` and `SigmaOS-dpkg-scansources`
+  are differential-verified byte-identical ports of dpkg 1.22.x; this
+  component previously carried a divergent reimplementation of the same
+  index generation, which was removed in favor of delegation.
+- Verification gates: `cargo build`, `cargo test`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo fmt --all -- --check`.
 
 ## Contract
 
-- Provides:  `dpkg-scanbinaries`, `dpkg-scanpackages`, `sigmaos-dpkg-scan`
+- Provides:  `sigmaos-dpkg-scan`
 - Depends on:  
 - Interconnect hook: `tools-sigmaos.sh`
 

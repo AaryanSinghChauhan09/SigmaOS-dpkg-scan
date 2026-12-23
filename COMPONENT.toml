@@ -3,11 +3,11 @@ name = "SigmaOS-dpkg-scan"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "dpkg-scanpackages/dpkg-scanbinaries: Packages/Sources index generation"
+description = ".deb control extraction and deb822 parsing; delegates Packages/Sources index generation to dpkg-scanpackages/dpkg-scansources"
 upstream = []
 
 [contract]
-provides = ["dpkg-scanbinaries", "dpkg-scanpackages", "sigmaos-dpkg-scan"]
+provides = ["sigmaos-dpkg-scan"]
 depends_on = []
 
 [maturity]

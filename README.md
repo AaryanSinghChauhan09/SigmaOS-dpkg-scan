@@ -1,23 +1,29 @@
 # SigmaOS-dpkg-scan
 
-`dpkg-scanpackages` / `dpkg-scanbinaries` compatible index generator —
-builds Debian `Packages` and `Sources` repository indices from `.deb`
-and `.dsc` files. Pure Rust: ar + ustar tar + deb822 + gzip/zstd/xz
-decompression, MD5/SHA-256 checksums. No external tools required.
+`.deb` control-file extraction and deb822 parsing for the SigmaOS dpkg
+toolchain, plus a dispatcher for repository index generation. Pure
+Rust: ar + ustar tar + deb822 + gzip/zstd/xz decompression — no
+external tools required for `control`.
+
+Index generation is delegated to the dedicated, differentially-verified
+components `SigmaOS-dpkg-scanpackages` (`dpkg-scanpackages`) and
+`SigmaOS-dpkg-scansources` (`dpkg-scansources`), so `Packages`/`Sources`
+output always matches the reference `dpkg` 1.22.x behavior — including
+override files, `--multiversion`, checksums, and warning semantics.
 
 ## Usage
 
 ```sh
-sigmaos-dpkg-scan scanbinaries <dir-of-.deb> [path-prefix]
-sigmaos-dpkg-scan scanpackages <dir-of-.dsc> <directory>
+sigmaos-dpkg-scan scanbinaries [options] <binary-path> [override-file [path-prefix]]
+sigmaos-dpkg-scan scanpackages [options] <source-path> [override-file [path-prefix]]
 sigmaos-dpkg-scan control <file.deb>
 ```
 
-`scanbinaries` emits a `Packages` index (control fields + `Filename`,
-`Size`, `MD5sum`, `SHA256`). `scanpackages` emits `Sources` stanzas,
-verifying each `.dsc`'s `Files:` md5/size checksums against sibling
-files — stanzas that fail verification are skipped with a warning,
-matching real `dpkg-scanpackages` behavior.
+`scanbinaries` and `scanpackages` forward their arguments verbatim to
+`dpkg-scanpackages` / `dpkg-scansources` on `PATH` (the binaries built
+by `SigmaOS-dpkg-scanpackages` / `SigmaOS-dpkg-scansources`) and
+propagate their exit status. `control` prints the `control` stanza of
+a `.deb` natively.
 
 ## Packaging
 
@@ -31,8 +37,11 @@ it cannot collide with the corresponding Debian package.
 
 ## What's next
 
-- Declared next milestone: xz/zstd control.tar members, Sources .dsc checksum verification
-- Harden edge cases, extend differential tests against the reference behavior, and wire the component into the ISO image / dependent suites.
+- Index generation parity is owned by `SigmaOS-dpkg-scanpackages` and
+  `SigmaOS-dpkg-scansources` (differential-verified vs dpkg 1.22.x);
+  this repo intentionally delegates rather than duplicating that work.
+- Wire `sigmaos-dpkg-scan` into the ISO image / dependent suites
+  alongside the dedicated scan components.
 - Agent entry points: `AGENTS.md` (rules), `STATUS.md` (current state + fleet connections), `COMPONENT.toml` (contract), `wiki/` (full docs).
 
 ## See Also
