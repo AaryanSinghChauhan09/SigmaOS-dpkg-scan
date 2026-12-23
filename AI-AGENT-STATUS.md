@@ -7,11 +7,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 ## Current working status
 
 - **Component:** SigmaOS-dpkg-scan
-- **Description:** dpkg-scanpackages/dpkg-scanbinaries: Packages/Sources index generation
-- **Implementation:** Rust — 3 source file(s), ~936 LOC + 3 shell script(s), ~209 LOC
+- **Description:** .deb control extraction and deb822 parsing; delegates Packages/Sources index generation to dpkg-scanpackages/dpkg-scansources
+- **Implementation:** Rust — 3 source file(s), ~600 LOC + 3 shell script(s), ~209 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 1
-- **Last commit:** fix: define root before repo_of so check resolves deps under set -u (2026-12-22)
+- **Last commit:** chore(manifest): sync contract fields, test evidence, language (2026-12-23)
 - **Working tree:** clean
 
 ## Connection status
