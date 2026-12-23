@@ -4,6 +4,7 @@ tier = 2
 stability = "beta"
 language = "rust"
 description = ".deb control extraction and deb822 parsing; delegates Packages/Sources index generation to dpkg-scanpackages/dpkg-scansources"
+license = "GPL-3.0-or-later"
 upstream = []
 
 [contract]
