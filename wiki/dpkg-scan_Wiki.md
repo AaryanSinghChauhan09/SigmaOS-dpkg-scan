@@ -1,6 +1,6 @@
 # SigmaOS-dpkg-scan Component Wiki
 
-dpkg-scanpackages/dpkg-scanbinaries: Packages/Sources index generation
+.deb control extraction and deb822 parsing; delegates Packages/Sources index generation to dpkg-scanpackages/dpkg-scansources
 
 ## Overview
 

@@ -3,7 +3,7 @@
 ## Component
 
 - **Name:** SigmaOS-dpkg-scan
-- **Description:** .deb control extraction and deb822 parsing; delegates Packages/Sources index generation
+- **Description:** .deb control extraction and deb822 parsing; delegates Packages/Sources index generation to dpkg-scanpackages/dpkg-scansources
 - **Manifest:** `COMPONENT.toml`
 - **Agent rules:** `AGENTS.md`
 
