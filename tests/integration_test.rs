@@ -4,7 +4,7 @@
 use std::process::Command;
 
 fn on_path(tool: &str) -> bool {
-    std::env::var_os("PATH").map_or(false, |path| {
+    std::env::var_os("PATH").is_some_and(|path| {
         std::env::split_paths(&path).any(|dir| {
             let cand = dir.join(tool);
             cand.is_file()
